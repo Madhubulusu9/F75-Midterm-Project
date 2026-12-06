@@ -10,13 +10,55 @@ output:
     number_sections: true
 ---
 
+
 ```{r setup, include=FALSE}
+project_dir <- normalizePath("..")
+setwd(project_dir)
+knitr::opts_knit$set(root.dir = project_dir)
+
 knitr::opts_chunk$set(
-  echo = TRUE,
+  echo = FALSE,
   warning = FALSE,
   message = FALSE
 )
+
+library(knitr)
+library(dplyr)
+library(ggplot2)
+library(yaml)
+
+# Set project root as the working directory
+knitr::opts_knit$set(root.dir = normalizePath(".."))
+
+config <- yaml::read_yaml("config.yml")
+treatment_group <- config$treatment_group
+
+stopifnot(treatment_group %in% c("both", "modified", "standard"))
+
+dir.create("outputs", showWarnings = FALSE, recursive = TRUE)
+
+# Run analysis scripts
+invisible(capture.output(source("code/01_baseline_characteristics.R")))
+invisible(capture.output(source("code/nutritional_changes.R")))
+invisible(capture.output(source("code/clinical_outcomes.R")))
+
+# Load results
+baseline_table <- readRDS("outputs/table1_baseline.rds")
+nutrition_table <- read.csv("outputs/nutritional_changes_table.csv")
+clinical_table <- readRDS("outputs/summary_table.rds")
+
+# Filter displayed tables by selected treatment group
+if (treatment_group == "modified") {
+  baseline_table <- baseline_table[, c(1, 2)]
+  nutrition_table <- nutrition_table[
+    nutrition_table$arm == "Modified F75 (intervention)", ]
+} else if (treatment_group == "standard") {
+  baseline_table <- baseline_table[, c(1, 3)]
+  nutrition_table <- nutrition_table[
+    nutrition_table$arm == "Standard F75", ]
+}
 ```
+
 
 # Introduction
 
@@ -26,34 +68,77 @@ This project analyzes nutritional and clinical outcomes from a randomized contro
 
 ## Study Design and Population
 
+The analysis compares participants assigned to modified F75 (intervention) and standard F75.
+
 ## Baseline Characteristics
+
+Baseline demographic and nutritional characteristics include age, sex, weight, mid-upper arm circumference (MUAC), and breastfeeding status.
 
 ## Nutritional Outcomes
 
+Changes in weight and MUAC from baseline to stabilization are summarized by treatment group.
+
 ## Clinical Outcomes
+
+Clinical outcomes include time to clinical stabilization, discharge status, and reasons for not being discharged as planned.
 
 # Results
 
 ## Baseline Characteristics
 
-Baseline characteristics will be summarized by randomized treatment group.
+```{r baseline-table}
+knitr::kable(
+  baseline_table,
+  caption = "Table 1. Baseline characteristics by treatment group"
+)
+```
 
 ## Nutritional Changes
 
-Changes in weight and mid-upper arm circumference (MUAC) from baseline to stabilization will be evaluated.
+```{r nutritional-table}
+knitr::kable(
+  nutrition_table,
+  digits = 2,
+  caption = "Table 2. Nutritional changes by treatment group"
+)
+```
+
+### Weight Change Figure
+
+```{r weight-figure}
+knitr::include_graphics(
+  file.path(project_dir, "outputs", "weight_change_boxplot.png")
+)
+```
 
 ## Clinical Outcomes
 
-Clinical outcomes will be summarized and compared between treatment groups.
+```{r clinical-table}
+clinical_table
+```
+
+### Discharge Outcomes Figure
+
+```{r discharge-figure}
+knitr::include_graphics(
+  file.path(project_dir, "outputs", "discharge_plot.png")
+)
+```
 
 # Discussion
 
 ## Summary of Findings
 
+The results summarize baseline characteristics, nutritional changes, and clinical outcomes among participants assigned to modified and standard F75.
+
 ## Strengths and Limitations
+
+This project uses data from a randomized controlled trial and applies reproducible analysis scripts. Interpretation is limited by missing observations and the available study documentation.
 
 ## Conclusion
 
+The analyses provide a descriptive comparison of nutritional and clinical outcomes between the modified F75 and standard F75 treatment groups.
+
 # Reproducibility
 
-All analyses are conducted using reproducible R scripts and project configuration files.
+All analyses are generated using the R scripts in the `code` directory. The treatment group can be selected through `config.yml` using `both`, `modified`, or `standard`.
